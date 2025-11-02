@@ -1,0 +1,64 @@
+spring:
+  application:
+    name: nfl-stats
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:nflstats}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASSWORD:postgres}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+      connectionInitSql: "SET search_path TO public,nfl"
+  jackson:
+    time-zone: UTC
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 200MB      # ajusta según tus CSV/GZ
+      max-request-size: 200MB
+  flyway:
+    enabled: true
+    # Busca migraciones en el classpath del módulo db:
+    locations: classpath:db/migration
+    baseline-on-migrate: false   # permite iniciar con una DB ya existente
+    schemas: nfl                # aplica por defecto en este esquema
+    default-schema: nfl
+  batch:
+    jdbc:
+      initialize-schema: never
+      platform: postgresql
+      table-prefix: BATCH_
+
+server:
+  port: 8080
+  tomcat:
+    max-swallow-size: -1   # evita error al tragar requests grandes
+
+# Logs útiles para batch/ingest
+logging:
+  level:
+    root: INFO
+    org.springframework.jdbc.core: INFO
+    org.springframework.batch: INFO
+    com.alensw.nflstats: DEBUG
+
+# Actuator para salud/métricas (Fase 9 los usaremos más)
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,env,threaddump,loggers
+  endpoint:
+    health:
+      show-details: when_authorized
+
+ingest:
+  sources:
+    # Plantillas con {season}. Se pueden sobreescribir por env/profiles.
+    schedules: "https://github.com/nflverse/nflverse-data/releases/download/schedules/games.csv"
+    pbp: "https://raw.githubusercontent.com/nflverse/nflfastR-data/master/data/play_by_play_{season}.csv.gz"
+  drop-folder:
+    inbox: ingest/drop/inbox
